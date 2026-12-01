@@ -1,6 +1,127 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-01T10:15:00.000Z",
-  "count": 0,
-  "msisdns": []
+  "updatedAt": "2026-12-01T10:41:35.227Z",
+  "count": 20,
+  "msisdns": [
+    {
+      "number": "8801329518218",
+      "operator": "GP",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801843443283",
+      "operator": "Robi",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801835308493",
+      "operator": "Robi",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801716533915",
+      "operator": "GP",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801865692850",
+      "operator": "Robi",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801626180022",
+      "operator": "Airtel",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801926711736",
+      "operator": "Banglalink",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801866829543",
+      "operator": "Robi",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801760176249",
+      "operator": "GP",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801724619812",
+      "operator": "GP",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801676796434",
+      "operator": "Airtel",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801317344180",
+      "operator": "GP",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801925305390",
+      "operator": "Banglalink",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801762797966",
+      "operator": "GP",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801745673927",
+      "operator": "GP",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801533573436",
+      "operator": "Teletalk",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801971440440",
+      "operator": "Banglalink",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801942463704",
+      "operator": "Banglalink",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801774020934",
+      "operator": "GP",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    },
+    {
+      "number": "8801975811286",
+      "operator": "Banglalink",
+      "label": "",
+      "createdAt": "2026-12-01T10:33:38.535Z"
+    }
+  ]
 }
