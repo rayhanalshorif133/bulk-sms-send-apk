@@ -1998,26 +1998,65 @@
       }
     }
 
+    const nativeHttpPending = new Map();
+    window.onNativeHttpResult = function(reqId, ok, status, body) {
+      const resolver = nativeHttpPending.get(reqId);
+      if (resolver) {
+        nativeHttpPending.delete(reqId);
+        resolver({ ok: Boolean(ok), status: Number(status || 0), text: String(body || '') });
+      }
+    };
+
+    async function httpRequest(method, url, { token = '', body = '' } = {}) {
+      if (isNativeAndroid() && typeof window.AndroidBridge.httpRequestAsync === 'function') {
+        const reqId = 'req_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        return await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            if (nativeHttpPending.has(reqId)) {
+              nativeHttpPending.delete(reqId);
+              reject(new Error('Request timed out'));
+            }
+          }, 20000);
+          nativeHttpPending.set(reqId, res => {
+            clearTimeout(timer);
+            resolve(res);
+          });
+          window.AndroidBridge.httpRequestAsync(reqId, method, url, token || '', body || '');
+        });
+      }
+
+      const headers = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (body && (method === 'PUT' || method === 'POST')) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(url, {
+        method,
+        headers,
+        body: (body && (method === 'PUT' || method === 'POST')) ? body : undefined
+      });
+      return { ok: res.ok, status: res.status, text: await res.text() };
+    }
+
     async function fetchRemoteSyncText(cfg) {
       const repo = cfg.repo.trim();
       const branch = cfg.branch.trim() || 'gh-pages';
       const path = cfg.path.trim().replace(/^\/+/, '') || 'sync-msisdn.json';
       const ts = Date.now();
-      const headers = {};
-      if (cfg.token) headers['Authorization'] = `Bearer ${cfg.token}`;
+      const token = (cfg.token || '').trim();
 
       // 1. GitHub Contents API (instant latest commit, no CDN cache lag)
       const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}&_t=${ts}`;
       try {
-        const res = await fetch(apiUrl, { headers });
+        const res = await httpRequest('GET', apiUrl, { token });
         if (res.ok) {
-          const data = await res.json();
+          const data = JSON.parse(res.text || '{}');
           if (data && typeof data.content === 'string') {
             return base64ToUtf8(data.content);
           }
           if (data && data.download_url) {
-            const rawRes = await fetch(`${data.download_url}${data.download_url.includes('?') ? '&' : '?'}_t=${ts}`);
-            if (rawRes.ok) return await rawRes.text();
+            const rawRes = await httpRequest('GET', `${data.download_url}${data.download_url.includes('?') ? '&' : '?'}_t=${ts}`);
+            if (rawRes.ok) return rawRes.text;
           }
         } else if (res.status === 404) {
           throw new Error(`File "${path}" not found on ${repo} (${branch})`);
@@ -2027,18 +2066,18 @@
       }
 
       // 2. Fallback: raw.githubusercontent.com
-      if (!cfg.token) {
+      if (!token) {
         const rawUrl = `https://raw.githubusercontent.com/${repo}/${encodeURIComponent(branch)}/${path}?_t=${ts}`;
-        const rawRes = await fetch(rawUrl);
-        if (rawRes.ok) return await rawRes.text();
+        const rawRes = await httpRequest('GET', rawUrl);
+        if (rawRes.ok) return rawRes.text;
       }
 
       // 3. Fallback: GitHub Pages URL
       const [owner, repoName] = repo.split('/');
       if (owner && repoName) {
         const pagesUrl = `https://${owner}.github.io/${repoName}/${path}?_t=${ts}`;
-        const pageRes = await fetch(pagesUrl);
-        if (pageRes.ok) return await pageRes.text();
+        const pageRes = await httpRequest('GET', pagesUrl);
+        if (pageRes.ok) return pageRes.text;
       }
 
       throw new Error('Could not reach GitHub. Check internet connection or repo/token settings.');
@@ -2060,6 +2099,13 @@
       try {
         const rawText = await fetchRemoteSyncText(cfg);
         const remoteItems = parseRemoteMsisdnPayload(rawText);
+
+        if (!remoteItems.length && cfg.mode !== 'replace') {
+          state.syncConfig.lastSyncAt = new Date().toISOString();
+          saveSyncConfig();
+          showToast('GitHub list is empty! আগে gh-pages থেকে Push to GitHub করুন');
+          return;
+        }
 
         let added = 0, updated = 0;
         if (cfg.mode === 'replace') {
@@ -2117,6 +2163,10 @@
         saveSyncConfig();
         renderAll();
 
+        if (added > 0 || (cfg.mode === 'replace' && state.msisdns.length > 0)) {
+          switchTab('list');
+        }
+
         if (cfg.mode === 'replace') {
           showToast(`Synced (Replace): ${state.msisdns.length} numbers loaded`);
         } else if (added > 0 || updated > 0) {
@@ -2148,23 +2198,18 @@
       const branch = (cfg.branch || 'gh-pages').trim();
       const path = (cfg.path || 'sync-msisdn.json').trim().replace(/^\/+/, '');
       const apiBase = `https://api.github.com/repos/${repo}/contents/${path}`;
-      const authHeaders = {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      };
 
       setSyncBusy(true, 'Pushing');
       try {
         let sha = null;
-        const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
+        const getRes = await httpRequest('GET', `${apiBase}?ref=${encodeURIComponent(branch)}&_t=${Date.now()}`, { token });
         if (getRes.ok) {
-          const existing = await getRes.json();
+          const existing = JSON.parse(getRes.text || '{}');
           sha = existing.sha || null;
         } else if (getRes.status !== 404) {
-          const errBody = await getRes.json().catch(() => ({}));
-          throw new Error(errBody.message || `GitHub error (${getRes.status})`);
+          let errMsg = `GitHub error (${getRes.status})`;
+          try { errMsg = JSON.parse(getRes.text).message || errMsg; } catch {}
+          throw new Error(errMsg);
         }
 
         const payload = {
@@ -2186,15 +2231,15 @@
         };
         if (sha) putBody.sha = sha;
 
-        const putRes = await fetch(apiBase, {
-          method: 'PUT',
-          headers: authHeaders,
+        const putRes = await httpRequest('PUT', apiBase, {
+          token,
           body: JSON.stringify(putBody)
         });
 
         if (!putRes.ok) {
-          const errBody = await putRes.json().catch(() => ({}));
-          throw new Error(errBody.message || `Push failed (${putRes.status})`);
+          let errMsg = `Push failed (${putRes.status})`;
+          try { errMsg = JSON.parse(putRes.text).message || errMsg; } catch {}
+          throw new Error(errMsg);
         }
 
         state.syncConfig.lastPushAt = new Date().toISOString();
