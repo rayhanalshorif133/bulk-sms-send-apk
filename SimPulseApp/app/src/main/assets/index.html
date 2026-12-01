@@ -1,0 +1,1753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SimPulse SMS — Dual-SIM Bulk SMS App</title>
+  <script src="tailwind.js"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            },
+            boxShadow: {
+              soft: '0 4px 20px -2px rgba(15, 23, 42, 0.08)',
+              card: '0 2px 10px -1px rgba(15, 23, 42, 0.05)',
+            }
+          }
+        }
+      };
+    }
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    html, body {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+    .tab-panel { animation: fadeSlide 0.22s ease-out; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-dvh flex justify-center">
+  <div id="appShell" class="w-full max-w-md bg-slate-50 min-h-dvh flex flex-col shadow-2xl relative overflow-x-hidden border-x border-slate-200/70">
+
+    <!-- Sticky App Header (MyGP / MyTeletalk Style) -->
+    <header id="appHeader" class="sticky top-0 z-30 bg-gradient-to-br from-sky-600 via-blue-600 to-indigo-700 text-white shadow-md transition-colors duration-300">
+      <div class="px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Custom App Logo -->
+          <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-sm flex items-center justify-center shrink-0 border border-white/25 shadow-inner p-1.5">
+            <svg viewBox="0 0 48 48" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="6" width="40" height="30" rx="9" fill="white" fill-opacity="0.95"/>
+              <path d="M14 36L10 43L21 36H14Z" fill="white" fill-opacity="0.95"/>
+              <rect x="13" y="13" width="12" height="16" rx="2.5" fill="#0284C7"/>
+              <path d="M16 13H22L25 16V26.5C25 27.88 23.88 29 22.5 29H15.5C14.12 29 13 27.88 13 26.5V15.5C13 14.12 14.12 13 15.5 13H16Z" fill="#0284C7"/>
+              <rect x="15.5" y="18.5" width="7" height="7" rx="1" fill="#BAE6FD"/>
+              <path d="M29 17L35 21L29 25" stroke="#10B981" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-base font-extrabold tracking-tight truncate">SimPulse SMS</h1>
+              <span id="themeBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-white/20 border border-white/20 uppercase tracking-wide">GP Style</span>
+            </div>
+            <p id="nativeStatusText" class="text-[11px] text-white/85 truncate">Dual-SIM Bulk SMS Manager</p>
+          </div>
+        </div>
+
+        <!-- Theme Switcher: GP / Teletalk -->
+        <div class="flex items-center bg-black/15 p-0.5 rounded-full border border-white/15 shrink-0">
+          <button type="button" onclick="setTheme('gp')" id="btnThemeGp"
+            class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all bg-white text-blue-700 shadow-sm">
+            GP
+          </button>
+          <button type="button" onclick="setTheme('teletalk')" id="btnThemeTeletalk"
+            class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all text-white/85 hover:text-white">
+            Teletalk
+          </button>
+        </div>
+      </div>
+
+      <!-- Mini Operator Dashboard Strip -->
+      <div class="px-4 pb-3">
+        <div class="grid grid-cols-3 gap-2 bg-white/15 backdrop-blur-md rounded-2xl p-2 border border-white/20">
+          <div class="text-center px-1 py-0.5">
+            <div id="statTotalNumbers" class="text-sm font-extrabold leading-tight">0</div>
+            <div class="text-[10px] text-white/80 font-medium">Saved MSISDN</div>
+          </div>
+          <div class="text-center px-1 py-0.5 border-x border-white/15">
+            <div id="statSelectedNumbers" class="text-sm font-extrabold leading-tight">0</div>
+            <div class="text-[10px] text-white/80 font-medium">Selected</div>
+          </div>
+          <div class="text-center px-1 py-0.5">
+            <div id="statTotalSent" class="text-sm font-extrabold leading-tight">0</div>
+            <div class="text-[10px] text-white/80 font-medium">SMS Sent</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Top Tabs with Left & Right Scroll Buttons -->
+      <div class="bg-white text-slate-700 border-b border-slate-200 px-2 py-2 flex items-center gap-1.5 shadow-sm">
+        <button type="button" id="tabScrollLeft" aria-label="Scroll tabs left"
+          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 border border-slate-200 flex items-center justify-center shrink-0 text-slate-600 transition-all disabled:opacity-35 disabled:pointer-events-none">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+
+        <div id="tabScroller" class="flex-1 flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth px-0.5">
+          <button type="button" data-tab="import"
+            class="tab-btn whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all border">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Import / Add</span>
+          </button>
+
+          <button type="button" data-tab="list"
+            class="tab-btn whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all border">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+            </svg>
+            <span>MSISDN List</span>
+            <span id="tabBadgeList" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>
+          </button>
+
+          <button type="button" data-tab="templates"
+            class="tab-btn whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all border">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
+            </svg>
+            <span>Templates</span>
+            <span id="tabBadgeTemplates" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>
+          </button>
+
+          <button type="button" data-tab="send"
+            class="tab-btn whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all border">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+            <span>Send SMS</span>
+          </button>
+
+          <button type="button" data-tab="logs"
+            class="tab-btn whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all border">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Sent Logs</span>
+            <span id="tabBadgeLogs" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>
+          </button>
+        </div>
+
+        <button type="button" id="tabScrollRight" aria-label="Scroll tabs right"
+          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 border border-slate-200 flex items-center justify-center shrink-0 text-slate-600 transition-all disabled:opacity-35 disabled:pointer-events-none">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Permission Alert Banner (shown inside Android if SMS/Phone permission not yet granted) -->
+    <div id="permissionBanner" class="hidden mx-3.5 mt-3 p-3 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+      <div class="text-[11px] text-amber-900">
+        <strong>SIM &amp; SMS Permission Required</strong><br/>
+        ফোনের SIM থেকে SMS পাঠাতে পারমিশন দিন।
+      </div>
+      <button type="button" onclick="requestNativePermissions()"
+        class="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-[11px] font-bold shrink-0">
+        Allow
+      </button>
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 p-3.5 pb-24 space-y-4">
+
+      <!-- ==================== TAB 1: IMPORT / ADD MSISDN ==================== -->
+      <section id="panel-import" class="tab-panel space-y-3.5">
+
+        <!-- Single MSISDN Insert Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                </svg>
+              </span>
+              <div>
+                <h2 class="text-sm font-bold text-slate-800">Single MSISDN Insert</h2>
+                <p class="text-[11px] text-slate-500">একটি একটি করে নাম্বার অ্যাড করুন</p>
+              </div>
+            </div>
+            <span id="singleOperatorPreview" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+          </div>
+
+          <form id="singleInsertForm" class="space-y-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mobile Number (MSISDN)</label>
+              <input type="tel" id="singleMsisdnInput" placeholder="e.g. 01712345678 or 8801512345678"
+                class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all font-medium" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Name / Label (Optional)</label>
+              <input type="text" id="singleLabelInput" placeholder="e.g. Customer VIP / Dhaka"
+                class="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all" />
+            </div>
+            <button type="submit"
+              class="theme-primary-btn w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white shadow-sm active:scale-[0.99] transition-all flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>Add Number to List</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Bulk Paste Import Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+              </span>
+              <div>
+                <h2 class="text-sm font-bold text-slate-800">Bulk Paste Import</h2>
+                <p class="text-[11px] text-slate-500">কমা, স্পেস বা নতুন লাইনে অনেক নাম্বার পেস্ট করুন</p>
+              </div>
+            </div>
+            <span id="bulkPasteCount" class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">0 detected</span>
+          </div>
+
+          <textarea id="bulkPasteInput" rows="4"
+            placeholder="01711000001&#10;01511000002, 01811000003&#10;+8801911000004"
+            class="w-full px-3.5 py-2.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all resize-y"></textarea>
+
+          <div class="mt-2.5 flex items-center gap-2">
+            <button type="button" id="btnBulkPasteImport"
+              class="flex-1 theme-primary-btn py-2.5 px-3 rounded-xl text-xs font-bold text-white shadow-sm active:scale-[0.99] transition-all">
+              Import Pasted Numbers
+            </button>
+            <button type="button" id="btnBulkPasteDemo"
+              class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-all">
+              Demo Fill
+            </button>
+          </div>
+        </div>
+
+        <!-- TXT File Upload Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </span>
+              <div>
+                <h2 class="text-sm font-bold text-slate-800">TXT File Bulk Upload</h2>
+                <p class="text-[11px] text-slate-500">.txt বা .csv ফাইল আপলোড করে বাল্ক সেভ করুন</p>
+              </div>
+            </div>
+            <button type="button" id="btnDownloadSampleTxt" class="text-[11px] font-semibold text-blue-600 hover:underline">
+              Sample .txt
+            </button>
+          </div>
+
+          <label id="dropZone" for="txtFileInput"
+            class="block border-2 border-dashed border-slate-300 hover:border-blue-400 bg-slate-50/80 hover:bg-blue-50/40 rounded-2xl p-5 text-center cursor-pointer transition-all">
+            <input type="file" id="txtFileInput" accept=".txt,.csv,text/plain" class="hidden" />
+            <div class="w-11 h-11 mx-auto mb-2 rounded-2xl bg-white shadow-sm border border-slate-200 flex items-center justify-center text-blue-600">
+              <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <p class="text-xs font-bold text-slate-700">Tap to choose a <span class="text-blue-600">.txt</span> file</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">One number per line or comma separated</p>
+          </label>
+
+          <div id="txtUploadResult" class="hidden mt-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: MSISDN LIST ==================== -->
+      <section id="panel-list" class="tab-panel hidden space-y-3">
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-200/80 space-y-2.5">
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input type="search" id="listSearchInput" placeholder="Search MSISDN or label..."
+              class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" />
+          </div>
+
+          <div id="operatorFilterBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button type="button" data-op="ALL" class="op-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-slate-800 text-white">All</button>
+            <button type="button" data-op="GP" class="op-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-slate-100 text-slate-600">GP</button>
+            <button type="button" data-op="Teletalk" class="op-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-slate-100 text-slate-600">Teletalk</button>
+            <button type="button" data-op="Robi" class="op-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-slate-100 text-slate-600">Robi</button>
+            <button type="button" data-op="Banglalink" class="op-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-slate-100 text-slate-600">Banglalink</button>
+            <button type="button" data-op="Airtel" class="op-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-slate-100 text-slate-600">Airtel</button>
+          </div>
+
+          <!-- Sent Status Filter & Count Sort -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">SMS Status Filter</label>
+              <select id="listSentFilter" class="w-full px-2.5 py-1.5 text-[11px] font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="ALL">All Numbers</option>
+                <option value="NEW">New (0 Sent)</option>
+                <option value="SENT">Already Sent (1+)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Sort by Sent Count</label>
+              <select id="listSortOrder" class="w-full px-2.5 py-1.5 text-[11px] font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="default">Default (Newest)</option>
+                <option value="asc">Low to High (কম → বেশি)</option>
+                <option value="desc">High to Low (বেশি → কম)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1 border-t border-slate-100 gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+              <input type="checkbox" id="selectAllFiltered" class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+              <span>Select All</span>
+            </label>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btnExportMsisdn"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
+                Export .txt
+              </button>
+              <button type="button" id="btnDeleteSelected"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600">
+                Delete Selected
+              </button>
+              <button type="button" id="btnClearAllMsisdn"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white">
+                Clear All
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="msisdnListContainer" class="space-y-2"></div>
+      </section>
+
+      <!-- ==================== TAB 3: SEND SMS ==================== -->
+      <section id="panel-send" class="tab-panel hidden space-y-3.5">
+
+        <!-- SIM Card Selector Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">1. Select Phone SIM</h2>
+              <p class="text-[11px] text-slate-500">কোন সিম দিয়ে SMS পাঠাবেন তা সিলেক্ট করুন</p>
+            </div>
+            <button type="button" onclick="loadDeviceSims(true)"
+              class="text-[11px] font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-full">
+              Refresh SIMs
+            </button>
+          </div>
+
+          <div id="simCardsContainer" class="grid grid-cols-2 gap-2"></div>
+          <p id="simModeHint" class="text-[10px] text-slate-400"></p>
+        </div>
+
+        <!-- Recipient Target Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">2. Choose Recipients</h2>
+            <span id="sendTargetBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700">0 recipients</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-target="all"
+              class="target-mode-btn py-2 px-2 rounded-xl text-[11px] font-bold border transition-all text-center">
+              All Saved
+            </button>
+            <button type="button" data-target="selected"
+              class="target-mode-btn py-2 px-2 rounded-xl text-[11px] font-bold border transition-all text-center">
+              Selected Only
+            </button>
+            <button type="button" data-target="operator"
+              class="target-mode-btn py-2 px-2 rounded-xl text-[11px] font-bold border transition-all text-center">
+              By Operator
+            </button>
+          </div>
+
+          <div id="sendOperatorWrap" class="hidden">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Operator</label>
+            <select id="sendOperatorSelect" class="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="GP">Grameenphone (GP)</option>
+              <option value="Teletalk">Teletalk</option>
+              <option value="Robi">Robi</option>
+              <option value="Banglalink">Banglalink</option>
+              <option value="Airtel">Airtel</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div id="sendRecipientPreview" class="text-[11px] text-slate-500 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+            No numbers added yet. Go to <strong>Import / Add</strong> first.
+          </div>
+        </div>
+
+        <!-- SMS Composer Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800">3. Write SMS Message</h2>
+            <span id="smsEncodingBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">GSM-7</span>
+          </div>
+
+          <div id="sendQuickTemplates" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+          <textarea id="smsMessageInput" rows="4"
+            placeholder="এখানে আপনার মেসেজ লিখুন... (English or বাংলা)"
+            class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all resize-y"></textarea>
+
+          <div class="flex items-center justify-between text-[11px] text-slate-500 font-medium">
+            <span><strong id="smsCharCount" class="text-slate-700">0</strong> characters</span>
+            <span><strong id="smsPartCount" class="text-slate-700">0</strong> SMS part(s) &bull; Total: <strong id="smsTotalParts" class="text-blue-600">0</strong></span>
+          </div>
+
+          <!-- Send Delay Setting (Anti-flood on Mobile Carrier) -->
+          <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/80 text-xs">
+            <span class="font-semibold text-slate-600">Delay between SMS</span>
+            <select id="smsDelaySelect" class="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold">
+              <option value="250">Fast (0.25s)</option>
+              <option value="800" selected>Safe (0.8s)</option>
+              <option value="1500">Slow (1.5s)</option>
+            </select>
+          </div>
+
+          <div id="sendProgressWrap" class="hidden space-y-1.5 pt-1">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600">
+              <span id="sendProgressText">Sending SMS...</span>
+              <span id="sendProgressPercent">0%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div id="sendProgressBar" class="h-full bg-blue-600 rounded-full transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <button type="button" id="btnSendSms"
+            class="theme-primary-btn w-full py-3 px-4 rounded-xl text-sm font-bold text-white shadow-md active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+            </svg>
+            <span id="btnSendSmsLabel">Send Bulk SMS</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: SMS TEMPLATES ==================== -->
+      <section id="panel-templates" class="tab-panel hidden space-y-3.5">
+
+        <!-- Add / Update Template Card -->
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-slate-200/80">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </span>
+              <div>
+                <h2 id="templateFormHeading" class="text-sm font-bold text-slate-800">Add SMS Template</h2>
+                <p class="text-[11px] text-slate-500">SMS টেমপ্লেট সেভ, আপডেট বা ডিলিট করে রাখুন</p>
+              </div>
+            </div>
+            <button type="button" id="btnCancelTemplateEdit" class="hidden text-[11px] font-semibold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full">
+              Cancel Edit
+            </button>
+          </div>
+
+          <form id="templateForm" class="space-y-2.5">
+            <input type="hidden" id="templateEditId" value="" />
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Template Name</label>
+                <input type="text" id="templateTitleInput" placeholder="e.g. Eid Offer / Payment Alert"
+                  class="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Category</label>
+                <select id="templateCategoryInput" class="w-full px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 font-semibold">
+                  <option value="Promo">Promo</option>
+                  <option value="Notice">Notice</option>
+                  <option value="Alert">Alert</option>
+                  <option value="Greeting">Greeting</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-semibold text-slate-600">Template Message</label>
+                <span id="templateCharPreview" class="text-[10px] font-semibold text-slate-400">0 chars &bull; 0 SMS</span>
+              </div>
+              <textarea id="templateBodyInput" rows="3" placeholder="এখানে আপনার টেমপ্লেট মেসেজ লিখুন... (বাংলা বা English)"
+                class="w-full px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all resize-y"></textarea>
+            </div>
+
+            <button type="submit" id="btnSaveTemplate"
+              class="theme-primary-btn w-full py-2.5 px-4 rounded-xl text-xs font-bold text-white shadow-sm active:scale-[0.99] transition-all flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              <span id="btnSaveTemplateLabel">Save Template</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Search Saved Templates -->
+        <div class="bg-white rounded-2xl p-3 shadow-card border border-slate-200/80">
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <input type="search" id="templateSearchInput" placeholder="Search saved templates..."
+              class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" />
+          </div>
+        </div>
+
+        <!-- Templates List -->
+        <div id="templatesListContainer" class="space-y-2.5"></div>
+      </section>
+
+      <!-- ==================== TAB 4: SENT LOGS ==================== -->
+      <section id="panel-logs" class="tab-panel hidden space-y-3">
+        <div class="bg-white rounded-2xl p-3.5 shadow-card border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">SMS Delivery Logs</h2>
+              <p class="text-[11px] text-slate-500">সেন্ড করা নাম্বার, সিম ও মেসেজের বিস্তারিত লগ</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="btnExportLogs"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700">
+                Export CSV
+              </button>
+              <button type="button" id="btnClearLogs"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-600">
+                Clear Logs
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input type="search" id="logSearchInput" placeholder="Search number, SIM or SMS..."
+                class="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white" />
+            </div>
+            <select id="logStatusFilter" class="px-2.5 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="ALL">All</option>
+              <option value="Sent">Sent</option>
+              <option value="Sending">Sending</option>
+              <option value="Failed">Failed</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="logsListContainer" class="space-y-2.5"></div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Quick Action Bar -->
+    <nav class="fixed bottom-0 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 flex items-center justify-around z-30">
+      <button type="button" onclick="switchTab('import')" class="bottom-nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold text-slate-500" data-tab="import">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+        </svg>
+        <span>Import</span>
+      </button>
+      <button type="button" onclick="switchTab('list')" class="bottom-nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold text-slate-500" data-tab="list">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Numbers</span>
+      </button>
+      <button type="button" onclick="switchTab('templates')" class="bottom-nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold text-slate-500" data-tab="templates">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
+        </svg>
+        <span>Templates</span>
+      </button>
+      <button type="button" onclick="switchTab('send')" class="bottom-nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold text-slate-500" data-tab="send">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+        </svg>
+        <span>Send SMS</span>
+      </button>
+      <button type="button" onclick="switchTab('logs')" class="bottom-nav-btn flex flex-col items-center gap-0.5 text-[10px] font-semibold text-slate-500" data-tab="logs">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+        </svg>
+        <span>Logs</span>
+      </button>
+    </nav>
+
+    <!-- Number SMS History Popup Modal -->
+    <div id="historyModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if (event.target === this) closeHistoryModal()">
+      <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[82dvh] flex flex-col overflow-hidden">
+        <div class="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h3 id="historyModalNumber" class="text-sm font-extrabold text-slate-800">017...</h3>
+              <span id="historyModalOp" class="text-[10px] font-bold px-2 py-0.5 rounded-full border">GP</span>
+              <span id="historyModalCount" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0 Sent</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">এই নাম্বারে আগে পাঠানো সব SMS</p>
+          </div>
+          <button type="button" onclick="closeHistoryModal()" aria-label="Close"
+            class="w-8 h-8 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-700 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="historyModalList" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 bg-slate-50/40"></div>
+
+        <div class="px-4 py-3 border-t border-slate-100 bg-white flex items-center gap-2">
+          <button type="button" id="btnHistorySendNew"
+            class="flex-1 theme-primary-btn py-2.5 px-4 rounded-xl text-xs font-bold text-white shadow-sm">
+            Send New SMS
+          </button>
+          <button type="button" onclick="closeHistoryModal()"
+            class="py-2.5 px-4 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-xl opacity-0 pointer-events-none transition-all duration-200 max-w-[90%] text-center"></div>
+  </div>
+
+  <script>
+    // ==================== STATE & STORAGE ====================
+    const STORAGE_KEYS = {
+      MSISDNS: 'bulksms_msisdns_v1',
+      LOGS: 'bulksms_logs_v1',
+      TEMPLATES: 'bulksms_templates_v1',
+      THEME: 'bulksms_theme_v1',
+      SELECTED_SIM: 'bulksms_selected_sim_v1'
+    };
+
+    const DEFAULT_TEMPLATES = [
+      {
+        id: 'tpl_promo_1',
+        title: 'Offer Promo',
+        category: 'Promo',
+        body: 'Dear customer, enjoy our special 10GB internet pack at Tk 99! Dial *121*99# to activate.',
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: 'tpl_bangla_2',
+        title: 'Bangla Notice',
+        category: 'Notice',
+        body: 'প্রিয় গ্রাহক, আপনার একাউন্টটি সফলভাবে আপডেট করা হয়েছে। ধন্যবাদ।',
+        updatedAt: new Date().toISOString()
+      },
+      {
+        id: 'tpl_bill_3',
+        title: 'Bill Alert',
+        category: 'Alert',
+        body: 'Reminder: Your monthly bill payment is due tomorrow. Please pay to stay connected.',
+        updatedAt: new Date().toISOString()
+      }
+    ];
+
+    function loadInitialTemplates() {
+      const raw = localStorage.getItem(STORAGE_KEYS.TEMPLATES);
+      if (raw === null) {
+        localStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(DEFAULT_TEMPLATES));
+        return [...DEFAULT_TEMPLATES];
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    const isNativeAndroid = () => typeof window.AndroidBridge !== 'undefined';
+
+    let state = {
+      activeTab: 'import',
+      theme: localStorage.getItem(STORAGE_KEYS.THEME) || 'gp',
+      msisdns: JSON.parse(localStorage.getItem(STORAGE_KEYS.MSISDNS) || '[]'),
+      logs: JSON.parse(localStorage.getItem(STORAGE_KEYS.LOGS) || '[]'),
+      templates: loadInitialTemplates(),
+      selectedIds: new Set(),
+      listOperatorFilter: 'ALL',
+      listSentFilter: 'ALL',
+      listSortOrder: 'default',
+      listSearch: '',
+      templateSearch: '',
+      sendTargetMode: 'all',
+      logSearch: '',
+      logStatusFilter: 'ALL',
+      isSending: false,
+      sims: [],
+      selectedSimSubId: Number(localStorage.getItem(STORAGE_KEYS.SELECTED_SIM) || -1)
+    };
+
+    const THEMES = {
+      gp: {
+        name: 'GP Style',
+        headerGrad: 'from-sky-600 via-blue-600 to-indigo-700',
+        primaryBtn: 'bg-blue-600 hover:bg-blue-700',
+        activeTab: 'bg-blue-600 text-white border-blue-600 shadow-sm',
+        activeNav: 'text-blue-600',
+        progress: 'bg-blue-600'
+      },
+      teletalk: {
+        name: 'Teletalk Style',
+        headerGrad: 'from-emerald-600 via-teal-600 to-green-700',
+        primaryBtn: 'bg-emerald-600 hover:bg-emerald-700',
+        activeTab: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+        activeNav: 'text-emerald-600',
+        progress: 'bg-emerald-600'
+      }
+    };
+
+    // ==================== NATIVE SIM BRIDGE ====================
+    function loadDeviceSims(showNotice = false) {
+      const hint = document.getElementById('simModeHint');
+      const banner = document.getElementById('permissionBanner');
+      const statusText = document.getElementById('nativeStatusText');
+
+      if (isNativeAndroid()) {
+        statusText.textContent = 'Connected to Android Dual-SIM Engine';
+        try {
+          const hasPerms = window.AndroidBridge.hasPermissions();
+          banner.classList.toggle('hidden', hasPerms);
+          if (!hasPerms) {
+            state.sims = [];
+            hint.textContent = 'Allow Phone & SMS permissions above to detect your SIM cards.';
+            renderSimCards();
+            return;
+          }
+          const raw = window.AndroidBridge.getSimCards();
+          const parsed = JSON.parse(raw || '[]');
+          state.sims = Array.isArray(parsed) ? parsed : [];
+          if (state.sims.length > 0) {
+            const exists = state.sims.some(s => s.subId === state.selectedSimSubId);
+            if (!exists) {
+              state.selectedSimSubId = state.sims[0].subId;
+              localStorage.setItem(STORAGE_KEYS.SELECTED_SIM, String(state.selectedSimSubId));
+            }
+            hint.textContent = `Detected ${state.sims.length} active SIM(s) on your phone.`;
+          } else {
+            hint.textContent = 'No active SIM card detected on device.';
+          }
+          if (showNotice) showToast(`Found ${state.sims.length} SIM card(s)`);
+        } catch (err) {
+          hint.textContent = 'Could not read SIM cards: ' + err.message;
+        }
+      } else {
+        banner.classList.add('hidden');
+        statusText.textContent = 'Browser Preview (Build APK for real SIM)';
+        state.sims = [
+          { subId: 1, slotIndex: 0, slotNumber: 1, carrierName: 'Grameenphone (Preview)', number: '' },
+          { subId: 2, slotIndex: 1, slotNumber: 2, carrierName: 'Teletalk (Preview)', number: '' }
+        ];
+        if (!state.sims.some(s => s.subId === state.selectedSimSubId)) {
+          state.selectedSimSubId = state.sims[0].subId;
+        }
+        hint.textContent = 'Preview Mode: Running inside Android APK lets you send via real SIM 1 / SIM 2.';
+        if (showNotice) showToast('Preview SIMs refreshed');
+      }
+      renderSimCards();
+    }
+
+    window.requestNativePermissions = function() {
+      if (isNativeAndroid()) {
+        window.AndroidBridge.requestPermissions();
+      }
+    };
+
+    window.onNativePermissionsResult = function(granted) {
+      loadDeviceSims(false);
+      showToast(granted ? 'SIM & SMS permissions granted!' : 'Permission denied');
+    };
+
+    window.onNativeSmsStatus = function(logId, status, detail) {
+      const log = state.logs.find(l => l.id === logId);
+      if (log) {
+        log.status = status;
+        log.note = detail || status;
+        saveState();
+        renderAll();
+      }
+    };
+
+    function getSelectedSim() {
+      return state.sims.find(s => s.subId === state.selectedSimSubId) || state.sims[0] || null;
+    }
+
+    function selectSim(subId) {
+      state.selectedSimSubId = subId;
+      localStorage.setItem(STORAGE_KEYS.SELECTED_SIM, String(subId));
+      renderSimCards();
+      const sim = getSelectedSim();
+      if (sim) showToast(`Selected SIM ${sim.slotNumber}: ${sim.carrierName}`);
+    }
+
+    function renderSimCards() {
+      const container = document.getElementById('simCardsContainer');
+      const sendBtnLabel = document.getElementById('btnSendSmsLabel');
+
+      if (!state.sims.length) {
+        container.innerHTML = `
+          <div class="col-span-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 text-center">
+            No SIM card selected / available
+          </div>
+        `;
+        sendBtnLabel.textContent = 'Send Bulk SMS';
+        return;
+      }
+
+      container.innerHTML = state.sims.map(sim => {
+        const isSelected = sim.subId === state.selectedSimSubId;
+        const slotNum = sim.slotNumber || ((sim.slotIndex ?? 0) + 1);
+        const carrier = sim.carrierName || `SIM ${slotNum}`;
+        const activeBorder = state.theme === 'teletalk'
+          ? 'border-emerald-600 bg-emerald-50/70 ring-2 ring-emerald-500/20'
+          : 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-500/20';
+        const badgeBg = state.theme === 'teletalk' ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white';
+
+        return `
+          <button type="button" onclick="selectSim(${sim.subId})"
+            class="text-left p-2.5 rounded-xl border transition-all flex flex-col gap-1 ${isSelected ? activeBorder : 'border-slate-200 bg-slate-50 hover:bg-slate-100'}">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isSelected ? badgeBg : 'bg-slate-200 text-slate-700'}">
+                SIM ${slotNum}
+              </span>
+              ${isSelected ? '<span class="text-[10px] font-bold text-emerald-600">Active</span>' : ''}
+            </div>
+            <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(carrier)}</div>
+            ${sim.number ? `<div class="text-[10px] text-slate-500 truncate">${escapeHtml(sim.number)}</div>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      const activeSim = getSelectedSim();
+      if (activeSim) {
+        sendBtnLabel.textContent = `Send via SIM ${activeSim.slotNumber || 1} (${activeSim.carrierName})`;
+      }
+    }
+
+    // ==================== HELPERS ====================
+    function saveState() {
+      localStorage.setItem(STORAGE_KEYS.MSISDNS, JSON.stringify(state.msisdns));
+      localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs));
+      localStorage.setItem(STORAGE_KEYS.TEMPLATES, JSON.stringify(state.templates));
+      localStorage.setItem(STORAGE_KEYS.THEME, state.theme);
+    }
+
+    function normalizeMsisdn(raw) {
+      if (!raw) return null;
+      let cleaned = String(raw).trim().replace(/[\s\-().]/g, '');
+      if (cleaned.startsWith('+')) cleaned = cleaned.slice(1);
+      if (/^01[3-9]\d{8}$/.test(cleaned)) return '88' + cleaned;
+      if (/^8801[3-9]\d{8}$/.test(cleaned)) return cleaned;
+      if (/^\d{8,15}$/.test(cleaned)) return cleaned;
+      return null;
+    }
+
+    function detectOperator(msisdn) {
+      const local = msisdn.startsWith('880') ? '0' + msisdn.slice(3) : msisdn;
+      if (local.startsWith('017') || local.startsWith('013')) return 'GP';
+      if (local.startsWith('015')) return 'Teletalk';
+      if (local.startsWith('018')) return 'Robi';
+      if (local.startsWith('019') || local.startsWith('014')) return 'Banglalink';
+      if (local.startsWith('016')) return 'Airtel';
+      return 'Other';
+    }
+
+    function operatorBadgeClass(op) {
+      const map = {
+        GP: 'bg-sky-100 text-sky-700 border-sky-200',
+        Teletalk: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+        Robi: 'bg-rose-100 text-rose-700 border-rose-200',
+        Banglalink: 'bg-amber-100 text-amber-800 border-amber-200',
+        Airtel: 'bg-red-100 text-red-700 border-red-200',
+        Other: 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+      return map[op] || map.Other;
+    }
+
+    function formatDisplayNumber(msisdn) {
+      if (msisdn.startsWith('880') && msisdn.length === 13) return '0' + msisdn.slice(3);
+      return msisdn;
+    }
+
+    function formatTime(iso) {
+      try {
+        return new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch {
+        return iso;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function extractTokens(text) {
+      return text.split(/[\r\n,;|\t\s]+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function addMsisdnsBatch(tokens, label = '') {
+      const existingSet = new Set(state.msisdns.map(item => item.number));
+      let added = 0, duplicates = 0, invalid = 0;
+
+      tokens.forEach(token => {
+        const norm = normalizeMsisdn(token);
+        if (!norm) { invalid++; return; }
+        if (existingSet.has(norm)) { duplicates++; return; }
+        existingSet.add(norm);
+        state.msisdns.unshift({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          number: norm,
+          operator: detectOperator(norm),
+          label: label.trim(),
+          createdAt: new Date().toISOString()
+        });
+        added++;
+      });
+
+      if (added > 0) saveState();
+      renderAll();
+      return { added, duplicates, invalid };
+    }
+
+    // ==================== THEME & TABS ====================
+    function setTheme(themeKey) {
+      state.theme = THEMES[themeKey] ? themeKey : 'gp';
+      saveState();
+      applyTheme();
+      renderTabs();
+      renderSimCards();
+    }
+
+    function applyTheme() {
+      const t = THEMES[state.theme];
+      const header = document.getElementById('appHeader');
+      header.className = `sticky top-0 z-30 bg-gradient-to-br ${t.headerGrad} text-white shadow-md transition-colors duration-300`;
+      document.getElementById('themeBadge').textContent = t.name;
+
+      const btnGp = document.getElementById('btnThemeGp');
+      const btnTt = document.getElementById('btnThemeTeletalk');
+      if (state.theme === 'gp') {
+        btnGp.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all bg-white text-blue-700 shadow-sm';
+        btnTt.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all text-white/85 hover:text-white';
+      } else {
+        btnTt.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all bg-white text-emerald-700 shadow-sm';
+        btnGp.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all text-white/85 hover:text-white';
+      }
+
+      document.querySelectorAll('.theme-primary-btn').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'hover:bg-blue-700', 'bg-emerald-600', 'hover:bg-emerald-700');
+        t.primaryBtn.split(' ').forEach(c => btn.classList.add(c));
+      });
+
+      const bar = document.getElementById('sendProgressBar');
+      bar.classList.remove('bg-blue-600', 'bg-emerald-600');
+      bar.classList.add(t.progress);
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `panel-${tabName}`);
+      });
+      renderTabs();
+      const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+      if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      setTimeout(updateScrollButtons, 220);
+      if (tabName === 'send') updateSendRecipientsUI();
+    }
+
+    function renderTabs() {
+      const t = THEMES[state.theme];
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        const badge = btn.querySelector('span[id^="tabBadge"]');
+        if (isActive) {
+          btn.className = `tab-btn whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all border ${t.activeTab}`;
+          if (badge) badge.className = 'px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-white/25 text-white';
+        } else {
+          btn.className = 'tab-btn whitespace-nowrap shrink-0 flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all border bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70';
+          if (badge) badge.className = 'px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700';
+        }
+      });
+
+      document.querySelectorAll('.bottom-nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.classList.remove('text-blue-600', 'text-emerald-600', 'text-slate-500');
+        btn.classList.add(isActive ? t.activeNav : 'text-slate-500');
+      });
+    }
+
+    // ==================== SCROLLABLE TAB BUTTONS ====================
+    const tabScroller = document.getElementById('tabScroller');
+    const btnScrollLeft = document.getElementById('tabScrollLeft');
+    const btnScrollRight = document.getElementById('tabScrollRight');
+
+    function updateScrollButtons() {
+      const maxScroll = tabScroller.scrollWidth - tabScroller.clientWidth;
+      btnScrollLeft.disabled = tabScroller.scrollLeft <= 2;
+      btnScrollRight.disabled = maxScroll <= 2 || tabScroller.scrollLeft >= maxScroll - 2;
+    }
+
+    btnScrollLeft.addEventListener('click', () => tabScroller.scrollBy({ left: -140, behavior: 'smooth' }));
+    btnScrollRight.addEventListener('click', () => tabScroller.scrollBy({ left: 140, behavior: 'smooth' }));
+    tabScroller.addEventListener('scroll', updateScrollButtons, { passive: true });
+    window.addEventListener('resize', updateScrollButtons);
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+    // ==================== TAB 1: IMPORT / ADD ====================
+    const singleInput = document.getElementById('singleMsisdnInput');
+    const singleOpPreview = document.getElementById('singleOperatorPreview');
+
+    singleInput.addEventListener('input', () => {
+      const norm = normalizeMsisdn(singleInput.value);
+      if (norm) {
+        const op = detectOperator(norm);
+        singleOpPreview.textContent = op;
+        singleOpPreview.className = `text-[10px] font-bold px-2 py-0.5 rounded-full border ${operatorBadgeClass(op)}`;
+        singleOpPreview.classList.remove('hidden');
+      } else {
+        singleOpPreview.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('singleInsertForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const raw = singleInput.value.trim();
+      const label = document.getElementById('singleLabelInput').value.trim();
+      if (!raw) { showToast('Please enter a valid mobile number'); return; }
+      const res = addMsisdnsBatch([raw], label);
+      if (res.added > 0) {
+        singleInput.value = '';
+        document.getElementById('singleLabelInput').value = '';
+        singleOpPreview.classList.add('hidden');
+        showToast('Number added successfully!');
+      } else if (res.duplicates > 0) {
+        showToast('This number is already in your list');
+      } else {
+        showToast('Invalid MSISDN format (use 8-15 digits)');
+      }
+    });
+
+    const bulkPasteInput = document.getElementById('bulkPasteInput');
+    const bulkPasteCount = document.getElementById('bulkPasteCount');
+    bulkPasteInput.addEventListener('input', () => {
+      const tokens = extractTokens(bulkPasteInput.value);
+      bulkPasteCount.textContent = `${tokens.filter(t => normalizeMsisdn(t)).length} valid`;
+    });
+
+    document.getElementById('btnBulkPasteDemo').addEventListener('click', () => {
+      bulkPasteInput.value = '01711000111\n01511000222\n01811000333\n01911000444\n01611000555';
+      bulkPasteInput.dispatchEvent(new Event('input'));
+    });
+
+    document.getElementById('btnBulkPasteImport').addEventListener('click', () => {
+      const tokens = extractTokens(bulkPasteInput.value);
+      if (!tokens.length) { showToast('Paste some numbers first'); return; }
+      const res = addMsisdnsBatch(tokens);
+      showToast(`Added ${res.added} | Dup: ${res.duplicates} | Invalid: ${res.invalid}`);
+      if (res.added > 0) {
+        bulkPasteInput.value = '';
+        bulkPasteCount.textContent = '0 detected';
+      }
+    });
+
+    const txtFileInput = document.getElementById('txtFileInput');
+    const txtUploadResult = document.getElementById('txtUploadResult');
+    txtFileInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const res = addMsisdnsBatch(extractTokens(String(ev.target.result || '')));
+        txtUploadResult.innerHTML = `<strong>${escapeHtml(file.name)}</strong> processed:<br/>&bull; Added: <strong>${res.added}</strong> &nbsp;&bull; Duplicates: <strong>${res.duplicates}</strong> &nbsp;&bull; Invalid: <strong>${res.invalid}</strong>`;
+        txtUploadResult.classList.remove('hidden');
+        showToast(`Imported ${res.added} numbers from ${file.name}`);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    function downloadTextFile(filename, content, mimeType = 'text/plain') {
+      if (isNativeAndroid() && typeof window.AndroidBridge.exportFile === 'function') {
+        window.AndroidBridge.exportFile(filename, content, mimeType);
+        return;
+      }
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('btnDownloadSampleTxt').addEventListener('click', () => {
+      downloadTextFile('sample-msisdn.txt', '01711223344\n01511223345\n01811223346\n01911223347\n01611223348\n', 'text/plain');
+    });
+
+    // ==================== TAB 2: MSISDN LIST ====================
+    function getSentCountMap() {
+      const map = Object.create(null);
+      for (const log of state.logs) {
+        if (log.status === 'Sent') {
+          map[log.number] = (map[log.number] || 0) + 1;
+        }
+      }
+      return map;
+    }
+
+    function getFilteredMsisdns(sentMap = getSentCountMap()) {
+      const q = state.listSearch.trim().toLowerCase();
+      const list = state.msisdns.filter(item => {
+        if (state.listOperatorFilter !== 'ALL' && item.operator !== state.listOperatorFilter) return false;
+        const sentCount = sentMap[item.number] || 0;
+        if (state.listSentFilter === 'NEW' && sentCount > 0) return false;
+        if (state.listSentFilter === 'SENT' && sentCount === 0) return false;
+        if (!q) return true;
+        return item.number.includes(q) || formatDisplayNumber(item.number).includes(q) || (item.label && item.label.toLowerCase().includes(q)) || item.operator.toLowerCase().includes(q);
+      });
+
+      if (state.listSortOrder === 'asc') {
+        list.sort((a, b) => (sentMap[a.number] || 0) - (sentMap[b.number] || 0));
+      } else if (state.listSortOrder === 'desc') {
+        list.sort((a, b) => (sentMap[b.number] || 0) - (sentMap[a.number] || 0));
+      }
+      return list;
+    }
+
+    function renderMsisdnList() {
+      const container = document.getElementById('msisdnListContainer');
+      const sentMap = getSentCountMap();
+      const filtered = getFilteredMsisdns(sentMap);
+      document.getElementById('selectAllFiltered').checked = filtered.length > 0 && filtered.every(i => state.selectedIds.has(i.id));
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80 shadow-card"><p class="text-xs font-bold text-slate-700">No MSISDN numbers found</p><p class="text-[11px] text-slate-500 mt-1">Try changing filters or import numbers from the first tab.</p></div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const sentCount = sentMap[item.number] || 0;
+        const sentBadge = sentCount > 0
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Sent: ${sentCount}</span>`
+          : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">New (0)</span>`;
+        return `
+        <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-card flex items-center gap-2.5">
+          <input type="checkbox" ${state.selectedIds.has(item.id) ? 'checked' : ''} onchange="toggleSelectItem('${item.id}')"
+            class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 shrink-0" />
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-sm font-bold text-slate-800 tracking-tight">${escapeHtml(formatDisplayNumber(item.number))}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${operatorBadgeClass(item.operator)}">${escapeHtml(item.operator)}</span>
+              ${sentBadge}
+            </div>
+            <div class="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5 truncate">
+              <span>+${escapeHtml(item.number)}</span>
+              ${item.label ? `<span>&bull; ${escapeHtml(item.label)}</span>` : ''}
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="viewMsisdnHistory('${item.id}')" title="View SMS History" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+            <button type="button" onclick="quickSendToOne('${item.id}')" title="Send SMS" class="w-8 h-8 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+            </button>
+            <button type="button" onclick="deleteSingleMsisdn('${item.id}')" title="Delete" class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+            </button>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    window.toggleSelectItem = id => {
+      state.selectedIds.has(id) ? state.selectedIds.delete(id) : state.selectedIds.add(id);
+      renderStats(); renderMsisdnList(); updateSendRecipientsUI();
+    };
+    window.deleteSingleMsisdn = id => {
+      state.msisdns = state.msisdns.filter(m => m.id !== id);
+      state.selectedIds.delete(id);
+      saveState(); renderAll(); showToast('Number removed');
+    };
+    window.quickSendToOne = id => {
+      state.selectedIds.clear(); state.selectedIds.add(id); state.sendTargetMode = 'selected';
+      renderAll(); switchTab('send');
+    };
+
+    window.viewMsisdnHistory = id => {
+      const item = state.msisdns.find(m => m.id === id);
+      if (!item) return;
+      const logsForNum = state.logs.filter(l => l.number === item.number);
+      const sentOnlyCount = logsForNum.filter(l => l.status === 'Sent').length;
+
+      document.getElementById('historyModalNumber').textContent = formatDisplayNumber(item.number);
+      const opEl = document.getElementById('historyModalOp');
+      opEl.textContent = item.operator;
+      opEl.className = `text-[10px] font-bold px-2 py-0.5 rounded-full border ${operatorBadgeClass(item.operator)}`;
+      document.getElementById('historyModalCount').textContent = `${sentOnlyCount} Sent`;
+
+      const listEl = document.getElementById('historyModalList');
+      if (!logsForNum.length) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-6 text-center border border-slate-200/80">
+            <p class="text-xs font-bold text-slate-700">No SMS sent yet</p>
+            <p class="text-[11px] text-slate-500 mt-1">এই নাম্বারে এখনো কোনো SMS পাঠানো হয়নি।</p>
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = logsForNum.map(log => {
+          const statusCls = log.status === 'Sent'
+            ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+            : log.status === 'Sending'
+              ? 'bg-amber-100 text-amber-800 border-amber-200'
+              : 'bg-rose-100 text-rose-700 border-rose-200';
+          return `
+            <div class="bg-white rounded-2xl p-3 border border-slate-200/80 shadow-card space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-[10px] text-slate-500 font-medium truncate">
+                  ${escapeHtml(formatTime(log.sentAt))}${log.simLabel ? ` &bull; ${escapeHtml(log.simLabel)}` : ''}
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${statusCls}">${escapeHtml(log.status)}</span>
+              </div>
+              <div class="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(log.message)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('btnHistorySendNew').onclick = () => {
+        closeHistoryModal();
+        quickSendToOne(item.id);
+      };
+      applyTheme();
+      document.getElementById('historyModal').classList.remove('hidden');
+    };
+
+    window.closeHistoryModal = () => {
+      document.getElementById('historyModal').classList.add('hidden');
+    };
+
+    document.getElementById('listSearchInput').addEventListener('input', e => { state.listSearch = e.target.value; renderMsisdnList(); });
+    document.getElementById('listSentFilter').addEventListener('change', e => { state.listSentFilter = e.target.value; renderMsisdnList(); });
+    document.getElementById('listSortOrder').addEventListener('change', e => { state.listSortOrder = e.target.value; renderMsisdnList(); });
+    document.querySelectorAll('.op-filter-btn').forEach(btn => btn.addEventListener('click', () => {
+      state.listOperatorFilter = btn.dataset.op;
+      document.querySelectorAll('.op-filter-btn').forEach(b => {
+        b.className = b.dataset.op === state.listOperatorFilter
+          ? 'op-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-slate-800 text-white'
+          : 'op-filter-btn px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap bg-slate-100 text-slate-600';
+      });
+      renderMsisdnList();
+    }));
+
+    document.getElementById('selectAllFiltered').addEventListener('change', e => {
+      const filtered = getFilteredMsisdns();
+      filtered.forEach(item => e.target.checked ? state.selectedIds.add(item.id) : state.selectedIds.delete(item.id));
+      renderStats(); renderMsisdnList(); updateSendRecipientsUI();
+    });
+
+    document.getElementById('btnDeleteSelected').addEventListener('click', () => {
+      if (!state.selectedIds.size) { showToast('No numbers selected'); return; }
+      const count = state.selectedIds.size;
+      state.msisdns = state.msisdns.filter(m => !state.selectedIds.has(m.id));
+      state.selectedIds.clear();
+      saveState(); renderAll(); showToast(`Deleted ${count} selected number(s)`);
+    });
+
+    document.getElementById('btnClearAllMsisdn').addEventListener('click', () => {
+      if (!state.msisdns.length) return;
+      state.msisdns = []; state.selectedIds.clear();
+      saveState(); renderAll(); showToast('All MSISDN numbers cleared');
+    });
+
+    document.getElementById('btnExportMsisdn').addEventListener('click', () => {
+      const filtered = getFilteredMsisdns();
+      if (!filtered.length) { showToast('No numbers to export'); return; }
+      downloadTextFile(`msisdn-list-${Date.now()}.txt`, filtered.map(m => formatDisplayNumber(m.number)).join('\n'), 'text/plain');
+      showToast(`Exported ${filtered.length} numbers`);
+    });
+
+    // ==================== TAB 3: SEND SMS ====================
+    const smsInput = document.getElementById('smsMessageInput');
+
+    function getTargetRecipients() {
+      if (state.sendTargetMode === 'selected') return state.msisdns.filter(m => state.selectedIds.has(m.id));
+      if (state.sendTargetMode === 'operator') {
+        const op = document.getElementById('sendOperatorSelect').value;
+        return state.msisdns.filter(m => m.operator === op);
+      }
+      return state.msisdns;
+    }
+
+    function updateSendRecipientsUI() {
+      const recipients = getTargetRecipients();
+      document.getElementById('sendTargetBadge').textContent = `${recipients.length} recipient${recipients.length === 1 ? '' : 's'}`;
+      document.getElementById('sendOperatorWrap').classList.toggle('hidden', state.sendTargetMode !== 'operator');
+      document.querySelectorAll('.target-mode-btn').forEach(btn => {
+        const active = btn.dataset.target === state.sendTargetMode;
+        btn.className = active
+          ? 'target-mode-btn py-2 px-2 rounded-xl text-[11px] font-bold border transition-all text-center bg-slate-800 text-white border-slate-800'
+          : 'target-mode-btn py-2 px-2 rounded-xl text-[11px] font-bold border transition-all text-center bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100';
+      });
+      const preview = document.getElementById('sendRecipientPreview');
+      if (!recipients.length) {
+        preview.innerHTML = 'No recipients matched. Add numbers in <strong>Import / Add</strong> or select from <strong>MSISDN List</strong>.';
+      } else {
+        const sample = recipients.slice(0, 4).map(r => formatDisplayNumber(r.number)).join(', ');
+        const more = recipients.length > 4 ? ` +${recipients.length - 4} more` : '';
+        preview.innerHTML = `<span class="font-semibold text-slate-700">Ready:</span> ${escapeHtml(sample)}${escapeHtml(more)}`;
+      }
+      updateSmsCounter();
+    }
+
+    document.querySelectorAll('.target-mode-btn').forEach(btn => btn.addEventListener('click', () => {
+      state.sendTargetMode = btn.dataset.target; updateSendRecipientsUI();
+    }));
+    document.getElementById('sendOperatorSelect').addEventListener('change', updateSendRecipientsUI);
+
+    function calculateSmsParts(text) {
+      if (!text.length) return { chars: 0, parts: 0, unicode: false };
+      const unicode = /[^\u0000-\u007F]/.test(text);
+      const parts = text.length <= (unicode ? 70 : 160) ? 1 : Math.ceil(text.length / (unicode ? 67 : 153));
+      return { chars: text.length, parts, unicode };
+    }
+
+    function updateSmsCounter() {
+      const { chars, parts, unicode } = calculateSmsParts(smsInput.value);
+      const count = getTargetRecipients().length;
+      document.getElementById('smsCharCount').textContent = chars;
+      document.getElementById('smsPartCount').textContent = parts;
+      document.getElementById('smsTotalParts').textContent = parts * count;
+      const encBadge = document.getElementById('smsEncodingBadge');
+      encBadge.textContent = unicode ? 'Unicode (Bangla/UTF-16)' : 'GSM-7';
+      encBadge.className = unicode ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800' : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+    }
+
+    smsInput.addEventListener('input', updateSmsCounter);
+    window.applyTemplate = text => { smsInput.value = text; updateSmsCounter(); smsInput.focus(); };
+
+    document.getElementById('btnSendSms').addEventListener('click', async () => {
+      if (state.isSending) return;
+      const recipients = getTargetRecipients();
+      const message = smsInput.value.trim();
+      const sim = getSelectedSim();
+
+      if (!recipients.length) { showToast('No recipients selected to send SMS'); return; }
+      if (!message) { showToast('Please write an SMS message first'); smsInput.focus(); return; }
+      if (isNativeAndroid() && !window.AndroidBridge.hasPermissions()) {
+        window.AndroidBridge.requestPermissions();
+        showToast('Please grant SIM & SMS permission first');
+        return;
+      }
+
+      const simLabel = sim ? `SIM ${sim.slotNumber || ((sim.slotIndex ?? 0) + 1)} (${sim.carrierName})` : 'Default SIM';
+      const subId = sim ? sim.subId : -1;
+      const delayMs = Number(document.getElementById('smsDelaySelect').value || 800);
+
+      state.isSending = true;
+      const btn = document.getElementById('btnSendSms');
+      const progressWrap = document.getElementById('sendProgressWrap');
+      const progressBar = document.getElementById('sendProgressBar');
+      const progressText = document.getElementById('sendProgressText');
+      const progressPercent = document.getElementById('sendProgressPercent');
+
+      btn.disabled = true;
+      progressWrap.classList.remove('hidden');
+
+      for (let i = 0; i < recipients.length; i++) {
+        const rec = recipients[i];
+        const logId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+        const dialNum = formatDisplayNumber(rec.number);
+
+        state.logs.unshift({
+          id: logId,
+          number: rec.number,
+          operator: rec.operator,
+          simLabel,
+          message,
+          status: isNativeAndroid() ? 'Sending' : 'Sent',
+          note: isNativeAndroid() ? 'Queued on SIM' : 'Preview Logged',
+          sentAt: new Date().toISOString()
+        });
+
+        if (isNativeAndroid()) {
+          try {
+            const ok = window.AndroidBridge.sendSms(logId, subId, dialNum, message);
+            if (!ok) {
+              const log = state.logs.find(l => l.id === logId);
+              if (log) { log.status = 'Failed'; log.note = 'Permission or SIM error'; }
+            }
+          } catch (err) {
+            const log = state.logs.find(l => l.id === logId);
+            if (log) { log.status = 'Failed'; log.note = err.message; }
+          }
+        }
+
+        const pct = Math.round(((i + 1) / recipients.length) * 100);
+        progressBar.style.width = `${pct}%`;
+        progressPercent.textContent = `${pct}%`;
+        progressText.textContent = `Sending ${i + 1} / ${recipients.length} via ${simLabel}...`;
+
+        saveState();
+        renderStats();
+
+        if (i < recipients.length - 1) {
+          await new Promise(r => setTimeout(r, isNativeAndroid() ? delayMs : 60));
+        }
+      }
+
+      renderAll();
+      state.isSending = false;
+      btn.disabled = false;
+      progressText.textContent = `Dispatched ${recipients.length} SMS via ${simLabel}`;
+
+      setTimeout(() => {
+        progressWrap.classList.add('hidden');
+        progressBar.style.width = '0%';
+      }, 1500);
+
+      showToast(`Dispatched ${recipients.length} SMS via ${simLabel}`);
+      switchTab('logs');
+    });
+
+    // ==================== TAB 4: SENT LOGS ====================
+    function getFilteredLogs() {
+      const q = state.logSearch.trim().toLowerCase();
+      return state.logs.filter(log => {
+        if (state.logStatusFilter !== 'ALL' && log.status !== state.logStatusFilter) return false;
+        if (!q) return true;
+        return log.number.includes(q) || formatDisplayNumber(log.number).includes(q) || log.message.toLowerCase().includes(q) || (log.simLabel && log.simLabel.toLowerCase().includes(q)) || log.operator.toLowerCase().includes(q);
+      });
+    }
+
+    function renderLogs() {
+      const container = document.getElementById('logsListContainer');
+      const filtered = getFilteredLogs();
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80 shadow-card"><p class="text-xs font-bold text-slate-700">No SMS logs yet</p><p class="text-[11px] text-slate-500 mt-1">Send an SMS from the Send SMS tab to see logs here.</p></div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(log => {
+        const statusCls = log.status === 'Sent'
+          ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+          : log.status === 'Sending'
+            ? 'bg-amber-100 text-amber-800 border-amber-200'
+            : 'bg-rose-100 text-rose-700 border-rose-200';
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-card space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-bold text-slate-800">${escapeHtml(formatDisplayNumber(log.number))}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${operatorBadgeClass(log.operator)}">${escapeHtml(log.operator)}</span>
+                  ${log.simLabel ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(log.simLabel)}</span>` : ''}
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(formatTime(log.sentAt))} &bull; ${escapeHtml(log.note || 'Logged')}</div>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${statusCls}">${escapeHtml(log.status)}</span>
+            </div>
+            <div class="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(log.message)}</div>
+            <div class="flex items-center justify-end gap-2 pt-0.5">
+              <button type="button" onclick="resendFromLog('${log.id}')" class="text-[11px] font-semibold text-blue-600 hover:underline px-2 py-1">Resend</button>
+              <button type="button" onclick="deleteSingleLog('${log.id}')" class="text-[11px] font-semibold text-rose-600 hover:underline px-2 py-1">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.resendFromLog = logId => {
+      const log = state.logs.find(l => l.id === logId);
+      if (!log) return;
+      smsInput.value = log.message;
+      const m = state.msisdns.find(x => x.number === log.number);
+      if (m) { state.selectedIds.clear(); state.selectedIds.add(m.id); state.sendTargetMode = 'selected'; }
+      renderAll(); switchTab('send'); showToast('Loaded message into Send SMS');
+    };
+    window.deleteSingleLog = logId => {
+      state.logs = state.logs.filter(l => l.id !== logId);
+      saveState(); renderAll(); showToast('Log entry deleted');
+    };
+
+    document.getElementById('logSearchInput').addEventListener('input', e => { state.logSearch = e.target.value; renderLogs(); });
+    document.getElementById('logStatusFilter').addEventListener('change', e => { state.logStatusFilter = e.target.value; renderLogs(); });
+    document.getElementById('btnClearLogs').addEventListener('click', () => {
+      if (!state.logs.length) return;
+      state.logs = []; saveState(); renderAll(); showToast('All SMS logs cleared');
+    });
+    document.getElementById('btnExportLogs').addEventListener('click', () => {
+      const filtered = getFilteredLogs();
+      if (!filtered.length) { showToast('No logs to export'); return; }
+      const csvEscape = v => `"${String(v || '').replace(/"/g, '""')}"`;
+      const rows = [
+        ['Number', 'Operator', 'SIM', 'Status', 'Message', 'SentAt'].join(','),
+        ...filtered.map(l => [csvEscape(formatDisplayNumber(l.number)), csvEscape(l.operator), csvEscape(l.simLabel), csvEscape(l.status), csvEscape(l.message), csvEscape(l.sentAt)].join(','))
+      ];
+      downloadTextFile(`sms-logs-${Date.now()}.csv`, rows.join('\n'), 'text/csv');
+      showToast(`Exported ${filtered.length} logs`);
+    });
+
+    // ==================== TAB 3: SMS TEMPLATES (CRUD) ====================
+    const templateEditIdInput = document.getElementById('templateEditId');
+    const templateTitleInput = document.getElementById('templateTitleInput');
+    const templateCategoryInput = document.getElementById('templateCategoryInput');
+    const templateBodyInput = document.getElementById('templateBodyInput');
+    const templateFormHeading = document.getElementById('templateFormHeading');
+    const btnSaveTemplateLabel = document.getElementById('btnSaveTemplateLabel');
+    const btnCancelTemplateEdit = document.getElementById('btnCancelTemplateEdit');
+
+    function updateTemplateCharPreview() {
+      const { chars, parts, unicode } = calculateSmsParts(templateBodyInput.value);
+      document.getElementById('templateCharPreview').textContent = `${chars} chars • ${parts} SMS${unicode ? ' (Unicode)' : ''}`;
+    }
+    templateBodyInput.addEventListener('input', updateTemplateCharPreview);
+
+    function resetTemplateForm() {
+      templateEditIdInput.value = '';
+      templateTitleInput.value = '';
+      templateCategoryInput.value = 'Promo';
+      templateBodyInput.value = '';
+      templateFormHeading.textContent = 'Add SMS Template';
+      btnSaveTemplateLabel.textContent = 'Save Template';
+      btnCancelTemplateEdit.classList.add('hidden');
+      updateTemplateCharPreview();
+    }
+
+    btnCancelTemplateEdit.addEventListener('click', () => {
+      resetTemplateForm();
+      showToast('Edit cancelled');
+    });
+
+    document.getElementById('templateForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = templateEditIdInput.value.trim();
+      const title = templateTitleInput.value.trim();
+      const category = templateCategoryInput.value || 'Other';
+      const body = templateBodyInput.value.trim();
+
+      if (!title) { showToast('Please enter a template name'); templateTitleInput.focus(); return; }
+      if (!body) { showToast('Please write template message'); templateBodyInput.focus(); return; }
+
+      if (editId) {
+        const idx = state.templates.findIndex(t => t.id === editId);
+        if (idx !== -1) {
+          state.templates[idx] = { ...state.templates[idx], title, category, body, updatedAt: new Date().toISOString() };
+          saveState();
+          resetTemplateForm();
+          renderAll();
+          showToast('Template updated!');
+          return;
+        }
+      }
+
+      state.templates.unshift({
+        id: 'tpl_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        title,
+        category,
+        body,
+        updatedAt: new Date().toISOString()
+      });
+      saveState();
+      resetTemplateForm();
+      renderAll();
+      showToast('Template saved!');
+    });
+
+    function templateCategoryBadge(cat) {
+      const map = {
+        Promo: 'bg-sky-100 text-sky-700 border-sky-200',
+        Notice: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+        Alert: 'bg-amber-100 text-amber-800 border-amber-200',
+        Greeting: 'bg-violet-100 text-violet-700 border-violet-200',
+        Other: 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+      return map[cat] || map.Other;
+    }
+
+    function renderSendQuickTemplates() {
+      const container = document.getElementById('sendQuickTemplates');
+      if (!container) return;
+      const chips = state.templates.map(tpl => `
+        <button type="button" onclick="useTemplateInSend('${tpl.id}')"
+          class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700">
+          ${escapeHtml(tpl.title)}
+        </button>
+      `).join('');
+      container.innerHTML = chips + `
+        <button type="button" onclick="switchTab('templates')"
+          class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200">
+          + Manage
+        </button>
+      `;
+    }
+
+    function renderTemplates() {
+      const container = document.getElementById('templatesListContainer');
+      const q = state.templateSearch.trim().toLowerCase();
+      const filtered = state.templates.filter(tpl => {
+        if (!q) return true;
+        return tpl.title.toLowerCase().includes(q) || tpl.body.toLowerCase().includes(q) || tpl.category.toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200/80 shadow-card"><p class="text-xs font-bold text-slate-700">No templates found</p><p class="text-[11px] text-slate-500 mt-1">Create your first reusable SMS template above.</p></div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(tpl => {
+        const info = calculateSmsParts(tpl.body);
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-card space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-sm font-bold text-slate-800">${escapeHtml(tpl.title)}</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${templateCategoryBadge(tpl.category)}">${escapeHtml(tpl.category)}</span>
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">${info.chars} chars &bull; ${info.parts} SMS part(s) &bull; ${escapeHtml(formatTime(tpl.updatedAt))}</div>
+              </div>
+            </div>
+            <div class="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2 text-xs text-slate-700 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(tpl.body)}</div>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <button type="button" onclick="useTemplateInSend('${tpl.id}', true)"
+                class="text-[11px] font-bold px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700">
+                Use in SMS
+              </button>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="editTemplate('${tpl.id}')" class="text-[11px] font-semibold text-amber-600 hover:underline px-2 py-1">Update</button>
+                <button type="button" onclick="deleteTemplate('${tpl.id}')" class="text-[11px] font-semibold text-rose-600 hover:underline px-2 py-1">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.useTemplateInSend = (tplId, switchToSend = false) => {
+      const tpl = state.templates.find(t => t.id === tplId);
+      if (!tpl) return;
+      smsInput.value = tpl.body;
+      updateSmsCounter();
+      if (switchToSend) {
+        switchTab('send');
+      }
+      showToast(`Loaded "${tpl.title}"`);
+    };
+
+    window.editTemplate = tplId => {
+      const tpl = state.templates.find(t => t.id === tplId);
+      if (!tpl) return;
+      templateEditIdInput.value = tpl.id;
+      templateTitleInput.value = tpl.title;
+      templateCategoryInput.value = tpl.category || 'Other';
+      templateBodyInput.value = tpl.body;
+      templateFormHeading.textContent = 'Update SMS Template';
+      btnSaveTemplateLabel.textContent = 'Update Template';
+      btnCancelTemplateEdit.classList.remove('hidden');
+      updateTemplateCharPreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      templateTitleInput.focus();
+    };
+
+    window.deleteTemplate = tplId => {
+      const wasEditing = templateEditIdInput.value === tplId;
+      state.templates = state.templates.filter(t => t.id !== tplId);
+      if (wasEditing) resetTemplateForm();
+      saveState();
+      renderAll();
+      showToast('Template deleted');
+    };
+
+    document.getElementById('templateSearchInput').addEventListener('input', e => {
+      state.templateSearch = e.target.value;
+      renderTemplates();
+    });
+
+    // ==================== RENDER ALL & INIT ====================
+    function renderStats() {
+      document.getElementById('statTotalNumbers').textContent = state.msisdns.length;
+      document.getElementById('statSelectedNumbers').textContent = state.selectedIds.size;
+      document.getElementById('statTotalSent').textContent = state.logs.length;
+      document.getElementById('tabBadgeList').textContent = state.msisdns.length;
+      document.getElementById('tabBadgeTemplates').textContent = state.templates.length;
+      document.getElementById('tabBadgeLogs').textContent = state.logs.length;
+    }
+
+    function renderAll() {
+      renderStats();
+      renderMsisdnList();
+      renderTemplates();
+      renderSendQuickTemplates();
+      renderLogs();
+      updateSendRecipientsUI();
+      updateScrollButtons();
+    }
+
+    applyTheme();
+    renderTabs();
+    loadDeviceSims(false);
+    renderAll();
+    switchTab('import');
+  </script>
+</body>
+</html>

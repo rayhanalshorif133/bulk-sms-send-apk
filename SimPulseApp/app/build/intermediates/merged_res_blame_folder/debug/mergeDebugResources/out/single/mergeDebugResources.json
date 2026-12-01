@@ -1,0 +1,62 @@
+[
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-xxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-xxxhdpi_ic_launcher_round.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-xxxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-mdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/drawable/ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-mdpi_ic_launcher_round.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-mdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/drawable_ic_launcher_background.xml.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/drawable/ic_launcher_background.xml"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-anydpi-v26/ic_launcher_round.xml"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-xxxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-xhdpi_ic_launcher_round.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-xhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-hdpi_ic_launcher_round.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-hdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/drawable-nodpi_ic_launcher_photo.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/drawable-nodpi/ic_launcher_photo.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-xhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-xxhdpi_ic_launcher_round.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-xxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "com.bulksms.simpulse.app-debug-24:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "com.bulksms.simpulse.app-main-26:/mipmap-hdpi/ic_launcher.png"
+    }
+]

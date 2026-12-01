@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="accent">#0D9488</color>
+    <color name="ic_launcher_bg">#0284C7</color>
+    <color name="primary">#0284C7</color>
+    <color name="primary_dark">#0369A1</color>
+    <string name="app_name">SimPulse</string>
+    <style name="Theme.SimPulse" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="android:statusBarColor">@color/primary_dark</item>
+    </style>
+</resources>
