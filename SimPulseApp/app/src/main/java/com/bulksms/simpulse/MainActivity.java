@@ -33,17 +33,10 @@ import androidx.core.content.ContextCompat;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends AppCompatActivity {
@@ -55,7 +48,6 @@ public class MainActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> fileUploadCallback;
     private String pendingExportContent = "";
     private final AtomicInteger smsRequestCounter = new AtomicInteger(100);
-    private final ExecutorService httpExecutor = Executors.newCachedThreadPool();
 
     private ActivityResultLauncher<String[]> filePickerLauncher;
     private ActivityResultLauncher<Intent> createDocumentLauncher;
@@ -183,7 +175,6 @@ public class MainActivity extends AppCompatActivity {
             unregisterReceiver(smsSentReceiver);
         } catch (Exception ignored) {
         }
-        httpExecutor.shutdownNow();
         super.onDestroy();
     }
 
@@ -360,67 +351,6 @@ public class MainActivity extends AppCompatActivity {
                 intent.setType(mimeType != null ? mimeType : "text/plain");
                 intent.putExtra(Intent.EXTRA_TITLE, filename != null ? filename : "export.txt");
                 createDocumentLauncher.launch(intent);
-            });
-        }
-
-        @JavascriptInterface
-        public void httpRequestAsync(String reqId, String method, String urlStr, String authToken, String jsonBody) {
-            httpExecutor.execute(() -> {
-                int statusCode = 0;
-                boolean ok = false;
-                String responseBody = "";
-                HttpURLConnection conn = null;
-                try {
-                    URL url = new URL(urlStr);
-                    conn = (HttpURLConnection) url.openConnection();
-                    conn.setRequestMethod(method != null && !method.isEmpty() ? method : "GET");
-                    conn.setConnectTimeout(15000);
-                    conn.setReadTimeout(15000);
-                    conn.setUseCaches(false);
-                    conn.setRequestProperty("User-Agent", "SimPulse-Android/1.0");
-                    conn.setRequestProperty("Accept", "application/vnd.github+json, application/json, text/plain, */*");
-                    if (authToken != null && !authToken.trim().isEmpty()) {
-                        conn.setRequestProperty("Authorization", "Bearer " + authToken.trim());
-                    }
-                    if (jsonBody != null && !jsonBody.isEmpty() && ("PUT".equalsIgnoreCase(method) || "POST".equalsIgnoreCase(method))) {
-                        conn.setDoOutput(true);
-                        conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
-                        try (OutputStream os = conn.getOutputStream()) {
-                            os.write(jsonBody.getBytes(StandardCharsets.UTF_8));
-                            os.flush();
-                        }
-                    }
-
-                    statusCode = conn.getResponseCode();
-                    ok = statusCode >= 200 && statusCode < 300;
-                    InputStream is = ok ? conn.getInputStream() : conn.getErrorStream();
-                    if (is != null) {
-                        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
-                            StringBuilder sb = new StringBuilder();
-                            String line;
-                            while ((line = br.readLine()) != null) {
-                                sb.append(line).append('\n');
-                            }
-                            responseBody = sb.toString();
-                        }
-                    }
-                } catch (Exception e) {
-                    responseBody = e.getMessage() != null ? e.getMessage() : "Network error";
-                } finally {
-                    if (conn != null) {
-                        conn.disconnect();
-                    }
-                }
-
-                final int finalStatus = statusCode;
-                final boolean finalOk = ok;
-                final String finalBody = responseBody;
-                String js = "window.onNativeHttpResult && window.onNativeHttpResult("
-                        + JSONObject.quote(reqId) + ","
-                        + finalOk + ","
-                        + finalStatus + ","
-                        + JSONObject.quote(finalBody) + ")";
-                webView.post(() -> webView.evaluateJavascript(js, null));
             });
         }
     }
